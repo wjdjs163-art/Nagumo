@@ -124,7 +124,10 @@ async function iniciarBot() {
         admins = participantes.filter(p => p.admin).map(p => p.id);
         esMiGrupo = esElOwner(metadata.owner) || participantes.some(p => esElOwner(p.id) && p.admin === 'superadmin');
         esAdmin = admins.includes(remitente) || esOwner;
-        botEsAdmin = admins.includes(sock.user.id.split(':')[0] + '@s.whatsapp.net');
+                const miNum = sock.user.id.split(':')[0];
+        const miLid = sock.user.lid ? sock.user.lid.split(':')[0] : '';
+        botEsAdmin = admins.some(id => id.startsWith(miNum) || (miLid && id.startsWith(miLid)));
+
       } catch (e) {}
     }
 
