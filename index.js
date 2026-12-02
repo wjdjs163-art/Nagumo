@@ -1,14 +1,13 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const express = require('express');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-
-// IMPORTANTE: Cambia este número por tu número de WhatsApp con código de país (sin + ni espacios)
 const MI_NUMERO = '51944850134';
 
-let codigoVinculacion = 'Generando código... actualiza esta página en 10 segundos.';
+let codigoVinculacion = 'Generando código... actualiza en 10 segundos.';
+let codigoPedido = false;
 
 app.get('/', (req, res) => {
   res.send(`
@@ -22,34 +21,38 @@ app.get('/', (req, res) => {
   `);
 });
 
-app.listen(PORT, () => console.log('Servidor web listo en puerto ' + PORT));
+app.listen(PORT, () => console.log('Servidor listo en puerto ' + PORT));
 
 async function iniciarBot() {
   const { state, saveCreds } = await useMultiFileAuthState('sesion_nagumo');
+  const { version } = await fetchLatestBaileysVersion();
+
   const sock = makeWASocket({
+    version,
     auth: state,
     logger: pino({ level: 'silent' }),
-    browser: ['Nagumo Bot', 'Chrome', '1.0.0']
+    browser: Browsers.ubuntu('Chrome')
   });
 
-  if (!sock.authState.creds.registered) {
+  if (!sock.authState.creds.registered && !codigoPedido) {
+    codigoPedido = true;
     setTimeout(async () => {
       try {
         const code = await sock.requestPairingCode(MI_NUMERO);
         codigoVinculacion = code;
-        console.log('TU CÓDIGO DE WHATSAPP ES:', code);
+        console.log('TU CÓDIGO FIJO DE WHATSAPP ES:', code);
       } catch (err) {
-        console.log('Error al pedir código:', err);
+        codigoPedido = false;
+        console.log('Reintentando código...', err.message);
       }
-    }, 3000);
+    }, 5000);
   }
 
   sock.ev.on('creds.update', saveCreds);
 
-  sock.ev.on('connection.update', ({ connection, lastDisconnect }) => {
+  sock.ev.on('connection.update', ({ connection }) => {
     if (connection === 'close') {
-      const reconectar = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-      if (reconectar) iniciarBot();
+      setTimeout(iniciarBot, 5000);
     } else if (connection === 'open') {
       codigoVinculacion = '¡WhatsApp conectado con éxito!';
       console.log('¡Nagumo está conectado a WhatsApp!');
